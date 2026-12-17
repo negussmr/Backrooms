@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Backrooms</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:monospace}
+canvas{display:block}
+#ov,#rot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000e;color:#d8c96a;text-align:center;padding:24px;cursor:pointer;z-index:9}
+#rot{display:none;background:#000;z-index:20;font-size:20px}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+#ov h1{font-weight:400;letter-spacing:.3em;margin:0 0 6px;font-size:26px}
+#ov p{opacity:.8;margin:5px 0;line-height:1.5;font-size:14px}
+#hud{position:fixed;left:14px;top:calc(10px + env(safe-area-inset-top,0px));color:#d8c96acc;font-size:13px;pointer-events:none;white-space:pre;text-shadow:0 0 4px #000}
+#sb{position:fixed;left:14px;bottom:18px;width:150px;height:8px;background:#0008;border:1px solid #d8c96a66;pointer-events:none}
+#sf{height:100%;width:100%;background:#d8c96a}
+#toast{position:fixed;top:18%;left:0;right:0;text-align:center;color:#fff;font-size:16px;text-shadow:0 0 6px #000;pointer-events:none;opacity:0;transition:opacity .5s}
+#vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 45%,#300 100%);opacity:.5}
+#sc{position:fixed;inset:0;display:none;z-index:8}
+#jb,#jk{position:fixed;border-radius:50%;display:none;pointer-events:none;transform:translate(-50%,-50%)}
+#jb{width:120px;height:120px;border:2px solid #d8c96a55;background:#d8c96a11}
+#jk{width:50px;height:50px;background:#d8c96a66}
+#run{position:fixed;right:34px;bottom:30px;width:84px;height:84px;border-radius:50%;border:2px solid #d8c96a99;background:#d8c96a22;color:#d8c96a;display:none;align-items:center;justify-content:center;font-size:15px;z-index:3}
+</style>
+</head>
+<body>
+<div id="rot">↻ Rotate your phone<br>to landscape</div>
+<div id="ov"><h1 id="ot">THE BACKROOMS</h1><p id="om">you noclipped out of reality</p><p id="help"></p><p style="margin-top:16px">▶ tap or click to enter</p></div>
+<div id="vg"></div><canvas id="sc"></canvas>
+<div id="hud"></div><div id="sb"><div id="sf"></div></div><div id="toast"></div>
+<div id="jb"></div><div id="jk"></div><div id="run">RUN</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const touch='ontouchstart' in window||navigator.maxTouchPoints>0;
+$('help').textContent=touch?"Left thumb moves · right thumb looks · hold RUN to sprint · tap fast when grabbed":"WASD move · Shift run · mouse look · mash Space or click when grabbed";
+if(touch)$('run').style.display='flex';
+
+// ---------- world ----------
+const B=6,S=4,H=3.2,R=10;let SEED=0,dens=.4;
+function h(a,b,c){const n=Math.sin(a*127.1+b*311.7+c*74.7+SEED)*43758.5453;return n-Math.floor(n)}
+function wall(x,y){
+  if(x===3&&y===3)return false;
+  const mx=((x%B)+B)%B,my=((y%B)+B)%B,bx=Math.floor(x/B),by=Math.floor(y/B);
+  if(mx===0&&my===0)return true;
+  if(mx===0){if(h(bx,by,4)<.25)return false;const d=1+Math.floor(h(bx,by,1)*(B-3));return !(my>=d&&my<=d+1)}
+  if(my===0){if(h(bx,by,6)<.25)return false;const d=1+Math.floor(h(bx,by,2)*(B-3));return !(mx>=d&&mx<=d+1)}
+  return mx>=2&&mx<=B-2&&my>=2&&my<=B-2&&h(x,y,3)<.08;
+}
+const TH=[["LEVEL 0 · The Lobby",0xffffff,0x2a2410,.4,.55],["LEVEL 1 · Habitable Zone",0x9fb0b0,0x11181a,.25,.4],["LEVEL 2 · Pipe Dreams",0xc08050,0x1c0d07,.14,.3],["LEVEL 3 · Run",0xff6050,0x240505,.06,.25]];
+const MSG=["Find the almond water.","The lights are fewer here.","Something is following closer.","RUN."];
+
+// ---------- textures ----------
+function tex(w,draw,rx,ry){const c=document.createElement('canvas');c.width=c.height=w;const g=c.getContext('2d');draw(g,w);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t}
+function grain(g,w,n,col,a){for(let i=0;i<n;i++){g.fillStyle=`rgba(${col},${Math.random()*a})`;g.fillRect(Math.random()*w,Math.random()*w,1+Math.random()*2,1+Math.random()*2)}}
+const wallT=tex(256,(g,w)=>{g.fillStyle='#c9b84a';g.fillRect(0,0,w,w);
+  for(let x=0;x<w;x+=32){g.fillStyle='#b8a63c';g.fillRect(x,0,10,w);g.fillStyle='#d6c65a';g.fillRect(x+14,0,3,w)}
+  grain(g,w,2500,'70,50,0',.35);const s=g.createLinearGradient(0,w*.6,0,w);s.addColorStop(0,'rgba(60,40,0,0)');s.addColorStop(1,'rgba(60,40,0,.45)');g.fillStyle=s;g.fillRect(0,0,w,w)},1,1);
+const floorT=tex(128,(g,w)=>{g.fillStyle='#7a6a28';g.fillRect(0,0,w,w);grain(g,w,3500,'30,20,0',.5);grain(g,w,800,'150,130,60',.25)},44,44);
+const ceilT=tex(128,(g,w)=>{g.fillStyle='#cfc790';g.fillRect(0,0,w,w);g.strokeStyle='#8f8850';g.lineWidth=3;g.strokeRect(0,0,w,w);grain(g,w,800,'80,70,20',.3)},44,44);
+
+// ---------- scene ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a2410);scene.fog=new THREE.Fog(0x2a2410,1,26);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,60);cam.rotation.order='YXZ';
+const rend=new THREE.WebGLRenderer({antialias:!touch});rend.setPixelRatio(Math.min(devicePixelRatio,2));rend.setSize(innerWidth,innerHeight);document.body.appendChild(rend.domElement);
+const amb=new THREE.AmbientLight(0xfff0b0,.55);scene.add(amb);
+const lamp=new THREE.PointLight(0xfff2b8,1.1,22,1.6);scene.add(lamp);
+const N=(2*R+1)**2;
+const wallM=new THREE.MeshLambertMaterial({map:wallT}),floorM=new THREE.MeshLambertMaterial({map:floorT}),ceilM=new THREE.MeshLambertMaterial({map:ceilT});
+const wm=new THREE.InstancedMesh(new THREE.BoxGeometry(S,H,S),wallM,N);
+const panelMat=new THREE.MeshBasicMaterial({color:0xfff6c8});
+const pm=new THREE.InstancedMesh(new THREE.BoxGeometry(1.8,.06,1.8),panelMat,N);
+wm.frustumCulled=pm.frustumCulled=false;scene.add(wm,pm);
+const SZ=(2*R+2)*S;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(SZ,SZ),floorM);floor.rotation.x=-Math.PI/2;
+const ceil=new THREE.Mesh(new THREE.PlaneGeometry(SZ,SZ),ceilM);ceil.rotation.x=Math.PI/2;ceil.position.y=H;scene.add(floor,ceil);
+
+// rubber duck easter egg
+const duck=new THREE.Group(),yel=new THREE.MeshBasicMaterial({color:0xffd820});
+duck.add(new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),yel));
+const dh=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),yel);dh.position.set(0,.25,.12);duck.add(dh);
+const bk=new THREE.Mesh(new THREE.BoxGeometry(.1,.04,.12),new THREE.MeshBasicMaterial({color:0xff7a00}));bk.position.set(0,.25,.28);duck.add(bk);
+duck.visible=false;scene.add(duck);const found=new Set();let duckCell=null;
+
+let cx=1e9,cy=1e9;
+function rebuild(){
+  const m=new THREE.Matrix4();let a=0,b=0;duck.visible=false;duckCell=null;
+  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++){
+    const x=cx+i,y=cy+j;
+    if(wall(x,y)){m.setPosition(x*S+S/2,H/2,y*S+S/2);wm.setMatrixAt(a++,m)}
+    else{
+      if(h(x,y,5)<dens){m.setPosition(x*S+S/2,H-.04,y*S+S/2);pm.setMatrixAt(b++,m)}
+      if(!duckCell&&h(x,y,9)>.9985&&!found.has(L+','+x+','+y)){duckCell=[x,y];duck.position.set(x*S+S/2,.25,y*S+S/2);duck.visible=true}
+    }
+  }
+  wm.count=a;pm.count=b;wm.instanceMatrix.needsUpdate=pm.instanceMatrix.needsUpdate=true;
+}
+
+// ---------- entity ----------
+const eg=new THREE.Group(),blk=new THREE.MeshBasicMaterial({color:0x000000}),wht=new THREE.MeshBasicMaterial({color:0xffffff});
+const body=new THREE.Mesh(new THREE.BoxGeometry(.5,2.2,.3),blk);body.position.y=1.3;eg.add(body);
+for(const s of[-1,1]){const a=new THREE.Mesh(new THREE.BoxGeometry(.08,1.7,.08),blk);a.position.set(s*.4,1.1,0);eg.add(a);
+  const e=new THREE.Mesh(new THREE.SphereGeometry(.05,6,6),wht);e.position.set(s*.1,2.15,.16);eg.add(e)}
+scene.add(eg);
+let ex=0,ez=0,estun=0,prot=0,grab=null,dead=false;
+
+// ---------- game state ----------
+let px=3.5*S,pz=3.5*S,yaw=0,pitch=0,bob=0,lastStep=0;
+let L=0,got=0,need=3,objs=[],exitM=null,st=100,tired=false,inf=false,idle=0,idleSaid=false,hbT=0,total=0,tm=0;
+const botG=new THREE.CylinderGeometry(.12,.12,.5,8),botM=new THREE.MeshBasicMaterial({color:0x9fe8ff});
+function freeCell(a,b){for(let i=0;i<300;i++){const r=Math.random()*6.283,d=a+Math.random()*(b-a),x=Math.floor((px+Math.cos(r)*d)/S),y=Math.floor((pz+Math.sin(r)*d)/S);if(!wall(x,y))return[x*S+S/2,y*S+S/2]}return[px+20,pz]}
+let tT;function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(tT);tT=setTimeout(()=>e.style.opacity=0,3200)}
+function startLevel(n){
+  L=n;SEED=n*91.7;const t=TH[Math.min(n,3)];
+  wallM.color.set(t[1]);floorM.color.set(t[1]);ceilM.color.set(t[1]);scene.fog.color.set(t[2]);scene.background.set(t[2]);dens=t[3];amb.intensity=t[4];
+  need=Math.min(3+n,8);got=0;objs.forEach(o=>scene.remove(o));objs=[];if(exitM){scene.remove(exitM);exitM=null}
+  px=pz=3.5*S;
+  for(let i=0;i<need;i++){const[x,z]=freeCell(12,45),b=new THREE.Mesh(botG,botM);b.position.set(x,.9,z);scene.add(b);objs.push(b)}
+  [ex,ez]=freeCell(35,45);estun=3;cx=1e9;
+  toast((n>3?"LEVEL "+n+" · ???":t[0])+" — "+MSG[Math.min(n,3)]);
+}
+function reset(){dead=false;st=100;tired=false;grab=null;prot=3;total=0;startLevel(0)}
+
+// ---------- audio ----------
+let ac,nb;
+function initAudio(){
+  ac=new(window.AudioContext||window.webkitAudioContext)();
+  [[60,'sawtooth',.018],[120.6,'sine',.014],[181,'sine',.006]].forEach(([f,t,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ac.destination);o.start()});
+  nb=ac.createBuffer(1,ac.sampleRate*.14,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+}
+function stepSound(){if(!ac)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='lowpass';f.frequency.value=350+Math.random()*100;g.gain.value=.22;s.connect(f);f.connect(g);g.connect(ac.destination);s.start()}
+function tone(a,b,d,v,t){if(!ac)return;const T=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=t||'sine';o.frequency.setValueAtTime(a,T);o.frequency.exponentialRampToValueAtTime(b,T+d);g.gain.setValueAtTime(v,T);g.gain.exponentialRampToValueAtTime(.001,T+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(T+d)}
+
+// ---------- input ----------
+const keys={};let started=false,jx=0,jy=0,run=false,buf="";
+addEventListener('keydown',e=>{keys[e.code]=true;
+  if(e.code==='Space'&&grab&&!e.repeat)grab.p+=8;
+  if(e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-6);if(buf==="almond"){inf=true;toast("infinite stamina. cheater.")}}});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousedown',e=>{if(grab&&started)grab.p+=8});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement&&!grab){yaw-=e.movementX*.0022;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0022))}});
+$('ov').addEventListener('click',()=>{
+  if(!ac)initAudio();else if(ac.state==='suspended')ac.resume();
+  if(dead)reset();else if(tm===0){tm=1;startLevel(0)}
+  started=true;$('ov').style.display='none';
+  if(touch){try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
+  else if(rend.domElement.requestPointerLock)rend.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange',()=>{if(!touch&&!document.pointerLockElement&&started&&!dead){started=false;$('ot').textContent="PAUSED";$('om').textContent="the lights keep buzzing";$('ov').style.display='flex'}});
+const jb=$('jb'),jk=$('jk');let jid=null,lid=null,rid=null,jo,lp;
+document.addEventListener('touchstart',e=>{
+  if(!started)return;e.preventDefault();
+  for(const t of e.changedTouches){
+    if(grab){grab.p+=8;continue}
+    if(t.target.id==='run'){rid=t.identifier;run=true}
+    else if(t.clientX<innerWidth*.5&&jid===null){jid=t.identifier;jo={x:t.clientX,y:t.clientY};jb.style.cssText=jk.style.cssText=`display:block;left:${jo.x}px;top:${jo.y}px`}
+    else if(lid===null){lid=t.identifier;lp={x:t.clientX,y:t.clientY}}
+  }},{passive:false});
+document.addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===jid){let dx=t.clientX-jo.x,dy=t.clientY-jo.y;const l=Math.hypot(dx,dy),m=55;if(l>m){dx*=m/l;dy*=m/l}jx=dx/m;jy=dy/m;jk.style.left=jo.x+dx+'px';jk.style.top=jo.y+dy+'px'}
+    else if(t.identifier===lid){yaw-=(t.clientX-lp.x)*.006;pitch=Math.max(-1.4,Math.min(1.4,pitch-(t.clientY-lp.y)*.006));lp={x:t.clientX,y:t.clientY}}
+  }e.preventDefault()},{passive:false});
+function tend(e){for(const t of e.changedTouches){
+  if(t.identifier===jid){jid=null;jx=jy=0;jb.style.display=jk.style.display='none'}
+  if(t.identifier===lid)lid=null;if(t.identifier===rid){rid=null;run=false}}}
+document.addEventListener('touchend',tend);document.addEventListener('touchcancel',tend);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rend.setSize(innerWidth,innerHeight)});
+function blocked(x,z){const r=.3;for(const a of[-r,r])for(const b of[-r,r])if(wall(Math.floor((x+a)/S),Math.floor((z+b)/S)))return true;return false}
+
+// ---------- jumpscare ----------
+const sc=$('sc'),sx=sc.getContext('2d');
+function startGrab(){grab={t:3.6,p:30,grip:.6+Math.random()*.9};sc.style.display='block';tone(1400,120,1.4,.5,'sawtooth');tone(900,70,1.4,.4,'square');navigator.vibrate&&navigator.vibrate(300)}
+function endGrab(){grab=null;sc.style.display='none'}
+function drawScare(){
+  const w=sc.width=innerWidth,hh=sc.height=innerHeight,j=()=>(Math.random()-.5)*16,k=Math.min(1,(3.6-grab.t)*3+.3);
+  sx.fillStyle=`rgba(${20+Math.random()*70|0},0,0,.93)`;sx.fillRect(0,0,w,hh);
+  sx.save();sx.translate(w/2+j(),hh*.45+j());const s=Math.min(w,hh)*.45*(.8+k*.5);
+  sx.fillStyle='#030303';sx.beginPath();sx.ellipse(0,0,s*.9,s*1.15,0,0,7);sx.fill();
+  sx.fillStyle='#fff';for(const e of[-1,1]){sx.beginPath();sx.ellipse(e*s*.38,-s*.25,s*.2,s*(.1+Math.random()*.03),e*.25,0,7);sx.fill()}
+  sx.fillStyle='#000';for(const e of[-1,1]){sx.beginPath();sx.arc(e*s*.38,-s*.25,s*.035,0,7);sx.fill()}
+  sx.fillStyle='#eee';sx.beginPath();sx.ellipse(0,s*.5,s*.5,s*(.16+Math.random()*.06),0,0,7);sx.fill();
+  sx.strokeStyle='#000';sx.lineWidth=5;for(let i=-4;i<=4;i++){sx.beginPath();sx.moveTo(i*s*.1,s*.3);sx.lineTo(i*s*.1,s*.72);sx.stroke()}
+  sx.restore();
+  sx.fillStyle='#400';sx.fillRect(w*.2,hh*.9,w*.6,16);sx.fillStyle='#e33';sx.fillRect(w*.2,hh*.9,w*.6*Math.max(0,grab.p)/100,16);
+  sx.fillStyle='#fff';sx.font='bold 22px monospace';sx.textAlign='center';sx.fillText(touch?'TAP TAP TAP!':'MASH SPACE / CLICK!',w/2,hh*.88);
+}
+function die(){dead=true;started=false;endGrab();document.exitPointerLock&&document.exitPointerLock();
+  $('ot').textContent="IT FOUND YOU";$('om').textContent=`You reached level ${L} with ${total} bottles. Nobody is coming.`;$('ov').style.display='flex'}
+
+// ---------- loop ----------
+let last=performance.now(),flick=0;
+const AR=['↑','↗','→','↘','↓','↙','←','↖'];
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  if(started&&!dead){
+    let moving=false,running=false;
+    if(!grab){
+      let fx=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,sx_=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx;
+      const l=Math.hypot(fx,sx_);if(l>1){fx/=l;sx_/=l}moving=l>.05;
+      running=moving&&(keys.ShiftLeft||keys.ShiftRight||run)&&(st>0||inf)&&!tired;
+      if(running){if(!inf)st-=24*dt;if(st<=0){st=0;tired=true}}else{st=Math.min(100,st+(moving?10:18)*dt);if(tired&&st>=30)tired=false}
+      const sp=(tired?2.2:running?5.2:3)*dt;
+      const dx=(-Math.sin(yaw)*fx+Math.cos(yaw)*sx_)*sp,dz=(-Math.cos(yaw)*fx-Math.sin(yaw)*sx_)*sp;
+      if(!blocked(px+dx,pz))px+=dx;if(!blocked(px,pz+dz))pz+=dz;
+      if(moving){bob+=dt*(sp/dt)*2.2;const s=Math.sin(bob);if(s<-.9&&lastStep>=0){stepSound();lastStep=-1}if(s>.9)lastStep=1}
+      idle=moving?0:idle+dt;if(idle>40&&!idleSaid){idleSaid=true;toast("…do you hear breathing behind you?");tone(90,40,2,.3)}if(moving)idleSaid=false;
+    }
+    // entity
+    let dx=px-ex,dz=pz-ez,d=Math.hypot(dx,dz)||1;
+    prot-=dt;
+    if(!grab){
+      if(estun>0)estun-=dt;
+      else{let es=(2.3+Math.min(L,6)*.4)*(running?1.2:1);if(wall(Math.floor(ex/S),Math.floor(ez/S)))es*=.45;ex+=dx/d*es*dt;ez+=dz/d*es*dt}
+      if(d>60){[ex,ez]=freeCell(32,42)}
+      if(d<1&&prot<=0&&estun<=0)startGrab();
+    }else{
+      grab.p-=22*grab.grip*dt;grab.t-=dt;yaw=Math.atan2(-dx,-dz);pitch=.1;
+      if(grab.p>=100){endGrab();prot=5;estun=5;[ex,ez]=freeCell(30,40);st=100;tone(300,900,.3,.25);toast("you broke free. RUN.")}
+      else if(grab.t<=0||grab.p<=0)die();
+      else drawScare();
+    }
+    eg.position.set(ex,Math.sin(now/300)*.05,ez);eg.rotation.y=Math.atan2(dx,dz);eg.visible=true;
+    hbT-=dt;if(d<28&&hbT<=0){tone(70,35,.18,.5);hbT=Math.max(.35,d/28*1.2)}
+    $('vg').style.opacity=Math.min(1,.4+Math.max(0,1-d/25));
+    // objectives
+    objs.forEach((o,i)=>{o.rotation.y+=dt*2;o.position.y=.9+Math.sin(now/400+i)*.1;
+      if(Math.hypot(px-o.position.x,pz-o.position.z)<1.2){scene.remove(o);objs.splice(i,1);got++;total++;tone(660,1320,.25,.15);
+        toast(got>=need?"All bottles found. The EXIT has appeared.":`Almond water ${got}/${need}`);
+        if(got>=need){const[x,z]=freeCell(30,42);exitM=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.6,.2),new THREE.MeshBasicMaterial({color:0x40ff80}));exitM.position.set(x,1.3,z);scene.add(exitM)}}});
+    if(exitM&&Math.hypot(px-exitM.position.x,pz-exitM.position.z)<1.4){tone(200,800,.6,.25);startLevel(L+1)}
+    if(duck.visible&&duckCell&&Math.hypot(px-duck.position.x,pz-duck.position.z)<1){found.add(L+','+duckCell[0]+','+duckCell[1]);duck.visible=false;st=100;tired=false;tone(900,500,.12,.25,'square');toast("🦆 squeak. A rubber duck?! (stamina restored)")}
+    // hud
+    const tg=exitM||objs.slice().sort((a,b)=>Math.hypot(px-a.position.x,pz-a.position.z)-Math.hypot(px-b.position.x,pz-b.position.z))[0];
+    let hint="";if(tg){const tx=tg.position.x-px,tz=tg.position.z-pz,fw=-Math.sin(yaw)*tx-Math.cos(yaw)*tz,rg=Math.cos(yaw)*tx-Math.sin(yaw)*tz;hint=AR[(Math.round(Math.atan2(rg,fw)/(Math.PI/4))+8)%8]+" "+Math.round(Math.hypot(tx,tz))+"m"}
+    $('hud').textContent=`${L>3?"LEVEL "+L+" · ???":TH[L][0]}\n${exitM?"Find the EXIT":"Almond water "+got+"/"+need} ${hint}`;
+    $('sf').style.width=st+"%";$('sf').style.background=tired?"#e33":"#d8c96a";
+  }
+  const ncx=Math.floor(px/S),ncy=Math.floor(pz/S);if(ncx!==cx||ncy!==cy){cx=ncx;cy=ncy;rebuild()}
+  floor.position.set(Math.round(px/S)*S,0,Math.round(pz/S)*S);ceil.position.set(floor.position.x,H,floor.position.z);
+  if(flick>0)flick--;else if(Math.random()<.006)flick=2+Math.floor(Math.random()*6);
+  const k=flick?(Math.random()<.5?.25:.7):1;lamp.intensity=1.1*k;panelMat.color.setScalar(k);lamp.position.set(px,H-.5,pz);
+  cam.position.set(px,1.65+Math.sin(bob)*.04,pz);cam.rotation.set(pitch,yaw,0);
+  rend.render(scene,cam);
+}
+eg.visible=false;requestAnimationFrame(loop);
+</script>
+</body>
+  </html>
+    
