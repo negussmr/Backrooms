@@ -20,6 +20,7 @@ canvas{display:block}
 #vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 45%,#300 100%);opacity:.5}
 #sc{position:fixed;inset:0;display:none;z-index:8}
 #mb{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap;justify-content:center}#mb button{font:inherit;color:#d8c96a;background:#d8c96a1a;border:2px solid #d8c96a88;padding:14px 18px;cursor:pointer;letter-spacing:.1em;font-size:16px}#mb small{opacity:.7;letter-spacing:0;font-size:11px}
+#cs{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000;color:#d8c96a;font-size:22px;letter-spacing:.12em;text-align:center;padding:30px;z-index:10;cursor:pointer;white-space:pre-line}
 #jb,#jk{position:fixed;border-radius:50%;display:none;pointer-events:none;transform:translate(-50%,-50%)}
 #jb{width:120px;height:120px;border:2px solid #d8c96a55;background:#d8c96a11}
 #jk{width:50px;height:50px;background:#d8c96a66}
@@ -28,8 +29,8 @@ canvas{display:block}
 </head>
 <body>
 <div id="rot">↻ Rotate your phone<br>to landscape</div>
-<div id="ov"><h1 id="ot">THE BACKROOMS</h1><p id="om">you noclipped out of reality</p><p id="help"></p><div id="mb"><button data-m="0">STORY MODE<br><small>stamina · sprint · survive</small></button><button data-m="1">BHOP MODE<br><small>unlimited stamina · chain jumps = speed</small></button></div><p id="ob" style="margin-top:16px">▶ choose a mode to enter</p></div>
-<div id="vg"></div><canvas id="sc"></canvas>
+<div id="ov"><h1 id="ot">THE BACKROOMS</h1><p id="om">you noclipped out of reality</p><p id="help"></p><p id="bst" style="font-size:12px"></p><div id="mb"><button data-m="0">STORY MODE<br><small>stamina · sprint · survive</small></button><button data-m="1">BHOP MODE<br><small>unlimited stamina · chain jumps = speed</small></button><button data-m="2">CHASE MODE<br><small>no goals · just run · survive</small></button></div><p id="ob" style="margin-top:16px">▶ choose a mode to enter</p></div>
+<div id="cs"></div><div id="vg"></div><canvas id="sc"></canvas>
 <canvas id="rd" width="120" height="120"></canvas><div id="hud"></div><div id="sb"><div id="sf"></div></div><div id="toast"></div>
 <div id="jb"></div><div id="jk"></div><div id="run">RUN</div><div id="jmp">JUMP</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -49,7 +50,7 @@ function wall(x,y){
   if(my===0){if(h(bx,by,6)<.25)return false;const d=1+Math.floor(h(bx,by,2)*(B-3));return !(mx>=d&&mx<=d+1)}
   return mx>=2&&mx<=B-2&&my>=2&&my<=B-2&&h(x,y,3)<.08;
 }
-const TH=[["LEVEL 0 · The Lobby",0xffffff,0x2a2410,.4,.55],["LEVEL 1 · Habitable Zone",0x9fb0b0,0x11181a,.25,.4],["LEVEL 2 · Pipe Dreams",0xc08050,0x1c0d07,.14,.3],["LEVEL 3 · Run",0xff6050,0x240505,.06,.25]];
+const TH=[["LEVEL 0 · The Lobby",0xffffff,0x2a2410,.4,.55],["LEVEL 1 · Habitable Zone",0x9fb0b0,0x11181a,.25,.4],["LEVEL 2 · Pipe Dreams",0xc08050,0x1c0d07,.14,.3],["LEVEL 3 · Run",0xff6050,0x240505,.06,.25],["LEVEL ★ · The Pool",0xaee8ff,0x9ad8ee,.9,.9]];
 const MSG=["Find the almond water.","The lights are fewer here.","Something is following closer.","RUN."];
 
 // ---------- textures ----------
@@ -93,14 +94,14 @@ function rebuild(){
     if(wall(x,y)){m.setPosition(x*S+S/2,H/2,y*S+S/2);wm.setMatrixAt(a++,m)}
     else{
       if(h(x,y,5)<dens){m.setPosition(x*S+S/2,H-.04,y*S+S/2);pm.setMatrixAt(b++,m)}
-      if(!duckCell&&h(x,y,9)>.9985&&!found.has(L+','+x+','+y)){duckCell=[x,y];duck.position.set(x*S+S/2,.25,y*S+S/2);duck.visible=true}
+      if(!duckCell&&h(x,y,9)>.997&&!found.has(L+','+x+','+y)){duckCell=[x,y];duck.position.set(x*S+S/2,.25,y*S+S/2);duck.visible=true}
     }
   }
   wm.count=a;pm.count=b;wm.instanceMatrix.needsUpdate=pm.instanceMatrix.needsUpdate=true;
 }
 
 // ---------- entity ----------
-let eg,M,et=0,stareT=0,emv=false;
+let et=0,ents=[];
 const ENAME=["Partygoer","Hound","Skin-Stealer","Smiler"],ETIP=["Never break eye contact.","Hold its stare until it backs off.","It hunts by noise. Sprinting rouses it.","Do NOT look at it. Look away."];
 const FACE=[
  (g,w)=>{g.fillStyle='#8a5a40';g.fillRect(0,0,w,w);g.fillStyle='#000';g.beginPath();g.arc(40,46,8,0,7);g.arc(88,46,8,0,7);g.fill();g.strokeStyle='#000';g.lineWidth=7;g.beginPath();g.arc(64,56,46,.2,Math.PI-.2);g.stroke();g.fillStyle='#eee';for(let i=0;i<8;i++)g.fillRect(28+i*10,88+Math.sin(i*.45+.4)*10,5,9)},
@@ -108,7 +109,7 @@ const FACE=[
  (g,w)=>{g.fillStyle='#b9b4a2';g.fillRect(0,0,w,w);g.fillStyle='#000';g.beginPath();g.ellipse(38,52,15,26,.2,0,7);g.fill();g.beginPath();g.ellipse(90,52,15,26,-.2,0,7);g.fill();g.beginPath();g.ellipse(64,100,26,17,0,0,7);g.fill();g.fillStyle='#ddd';for(let i=0;i<7;i++)g.fillRect(42+i*6,90+(i%2)*14,3,10)},
  (g,w)=>{g.fillStyle='#fff';g.beginPath();g.ellipse(36,44,11,17,0,0,7);g.ellipse(92,44,11,17,0,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=6;g.beginPath();g.arc(64,50,50,.25,Math.PI-.25);g.stroke();g.lineWidth=3;for(let i=0;i<9;i++){const x=22+i*10.5;g.beginPath();g.moveTo(x,84+Math.sin(i*.4+.5)*6);g.lineTo(x,100);g.stroke()}}];
 function build(t){
-  eg=new THREE.Group();M=new THREE.Group();const a=[],mat=c=>new THREE.MeshBasicMaterial({color:c});
+  const eg=new THREE.Group(),M=new THREE.Group(),a=[],mat=c=>new THREE.MeshBasicMaterial({color:c});
   const limb=(r1,r2,len,m,x,y,z)=>{const g=new THREE.CylinderGeometry(r1,r2,len,6);g.translate(0,-len/2,0);const o=new THREE.Mesh(g,m);o.position.set(x,y,z||0);M.add(o);a.push(o)};
   const box=(w,hh,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.position.set(x,y,z);M.add(o)};
   eg.userData.arms=0;
@@ -123,10 +124,11 @@ function build(t){
     if(P){const hat=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,8),mat(0xff3355));hat.position.set(0,3.05,0);hat.rotation.z=.25;M.add(hat)}
     limb(.05,.03,1.9,sk,-.3,2.45);limb(.05,.03,1.9,sk,.3,2.45);limb(.07,.05,1.3,su,-.1,1.3);limb(.07,.05,1.3,su,.1,1.3);
     M.rotation.x=.18;M.scale.setScalar(P?1.15:1)}
-  eg.userData.a=a;eg.add(M);
+  eg.userData.a=a;eg.add(M);return{g:eg,M,t,x:0,z:0,stun:3,path:[],pT:0,stare:0,mv:false}
 }
-function spawnEntity(){if(eg)scene.remove(eg);build(et);scene.add(eg)}
-function watched(){const tx=ex-px,tz=ez-pz,d=Math.hypot(tx,tz);if(d>26)return false;if(d<.5)return true;
+function addEnt(t){const e=build(t);[e.x,e.z]=freeCell(35,45);scene.add(e.g);ents.push(e)}
+function spawnEntity(){ents.forEach(e=>scene.remove(e.g));ents=[];addEnt(et)}
+function watched(E){const tx=E.x-px,tz=E.z-pz,d=Math.hypot(tx,tz);if(d>26)return false;if(d<.5)return true;
   if((-tx*Math.sin(yaw)-tz*Math.cos(yaw))/d<.6)return false;
   for(let t=.8;t<d;t+=.8)if(wall(Math.floor((px+tx/d*t)/S),Math.floor((pz+tz/d*t)/S)))return false;return true}
 let path=[],pT=0;
@@ -140,21 +142,22 @@ let ex=0,ez=0,estun=0,prot=0,grab=null,dead=false;
 
 // ---------- game state ----------
 let px=3.5*S,pz=3.5*S,yaw=0,pitch=0,bob=0,lastStep=0;
+let ducks=0,chT=0,nextAdd=30,runT=0,maxC=0,endKind=0,cutOn=false,cutT=null,grabber=null;
 let L=0,got=0,need=3,objs=[],exitM=null,st=100,tired=false,inf=false,idle=0,idleSaid=false,hbT=0,total=0,tm=0;
 let mode=0,py=0,vy=0,air=false,chain=false,gT=0,jbuf=0,combo=0,bs=6,endT=-1;const FINAL=4,cloudG=new THREE.Group();scene.add(cloudG);
 const botG=new THREE.CylinderGeometry(.12,.12,.5,8),botM=new THREE.MeshBasicMaterial({color:0x9fe8ff});
 function freeCell(a,b){for(let i=0;i<300;i++){const r=Math.random()*6.283,d=a+Math.random()*(b-a),x=Math.floor((px+Math.cos(r)*d)/S),y=Math.floor((pz+Math.sin(r)*d)/S);if(!wall(x,y))return[x*S+S/2,y*S+S/2]}return[px+20,pz]}
 let tT;function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(tT);tT=setTimeout(()=>e.style.opacity=0,3200)}
 function startLevel(n){
-  L=n;SEED=n*91.7;const t=TH[Math.min(n,3)];
+  L=n;SEED=n*91.7;const t=n===5?TH[4]:TH[Math.min(n,3)];
   wallM.color.set(t[1]);floorM.color.set(t[1]);ceilM.color.set(t[1]);scene.fog.color.set(t[2]);scene.background.set(t[2]);dens=t[3];amb.intensity=t[4];
-  need=Math.min(3+n,8);got=0;objs.forEach(o=>scene.remove(o));objs=[];if(exitM){scene.remove(exitM);exitM=null}
+  need=mode===2?0:n===5?1:Math.min(3+n,8);got=0;objs.forEach(o=>scene.remove(o));objs=[];if(exitM){scene.remove(exitM);exitM=null}
   px=pz=3.5*S;
   for(let i=0;i<need;i++){const[x,z]=freeCell(12,45),b=new THREE.Mesh(botG,botM);b.position.set(x,.9,z);scene.add(b);objs.push(b)}
-  [ex,ez]=freeCell(35,45);estun=3;cx=1e9;et=n%4;stareT=0;path=[];spawnEntity();
-  toast((n>3?"LEVEL "+n+" · ???":t[0])+" — "+ENAME[et]+": "+ETIP[et]);
+  cx=1e9;et=mode===2?Math.floor(Math.random()*4):n%4;spawnEntity();if(n===5)ents.forEach(e=>{e.stun=1e9;scene.remove(e.g)});else if(n>=2&&mode<2)addEnt((n+2)%4);
+  toast(lname(n)+(n===5?"":" — "+ENAME[et]+": "+ETIP[et]));
 }
-function reset(){dead=false;endT=-1;st=100;tired=false;grab=null;prot=3;total=0;py=vy=0;air=chain=false;combo=0;bs=6;jbuf=0;
+function reset(){dead=false;endT=-1;st=100;tired=false;grab=null;prot=3;total=0;py=vy=0;air=chain=false;combo=0;bs=6;jbuf=0;endKind=0;ducks=0;chT=0;nextAdd=30;runT=0;maxC=0;
   [wm,pm,floor,ceil].forEach(o=>o.visible=true);while(cloudG.children.length)cloudG.remove(cloudG.children[0]);
   scene.fog.near=1;scene.fog.far=26;$('vg').style.background='';endGrab();startLevel(0)}
 
@@ -172,14 +175,14 @@ function tone(a,b,d,v,t){if(!ac)return;const T=ac.currentTime,o=ac.createOscilla
 const keys={};let started=false,jx=0,jy=0,run=false,buf="";
 addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='Space'&&grab&&!e.repeat)grab.p+=8;
-  if(e.code==='Space'&&mode===1&&!e.repeat)jbuf=.13;
+  if(e.code==='Space'&&mode>0&&!e.repeat)jbuf=.13;
   if(e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-6);if(buf==="almond"){inf=true;toast("infinite stamina. cheater.")}}});
 addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousedown',e=>{if(grab&&started)grab.p+=8});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement&&!grab){yaw-=e.movementX*.0022;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0022))}});
 function begin(m){
   if(!ac)initAudio();else if(ac.state==='suspended')ac.resume();
-  if(m!==undefined){mode=m;tm=1;reset();$('run').style.display=touch&&!m?'flex':'none';$('jmp').style.display=touch&&m?'flex':'none';$('sb').style.display=m?'none':'block'}
+  if(m!==undefined){mode=m;tm=1;reset();$('run').style.display=touch&&!m?'flex':'none';$('jmp').style.display=touch&&m?'flex':'none';$('sb').style.display=m?'none':'block';cut(INTRO[m])}
   started=true;$('ov').style.display='none';$('mb').style.display='none';
   if(touch){try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
   else if(rend.domElement.requestPointerLock)rend.domElement.requestPointerLock();
@@ -189,7 +192,7 @@ document.querySelectorAll('#mb button').forEach(b=>b.onclick=e=>{e.stopPropagati
 document.addEventListener('pointerlockchange',()=>{if(!touch&&!document.pointerLockElement&&started&&!dead){started=false;$('ot').textContent="PAUSED";$('om').textContent="the lights keep buzzing";$('mb').style.display='none';$('ob').textContent="▶ click to resume";$('ov').style.display='flex'}});
 const jb=$('jb'),jk=$('jk');let jid=null,lid=null,rid=null,jo,lp;
 document.addEventListener('touchstart',e=>{
-  if(!started)return;e.preventDefault();
+  if(!started)return;e.preventDefault();if(cutOn){$('cs').onclick();return}
   for(const t of e.changedTouches){
     if(grab){grab.p+=8;continue}
     if(t.target.id==='run'){rid=t.identifier;run=true}
@@ -227,27 +230,27 @@ function drawScare(){
   sx.fillStyle='#fff';sx.font='bold 22px monospace';sx.textAlign='center';sx.fillText(touch?'TAP TAP TAP!':'MASH SPACE / CLICK!',w/2,hh*.88);
 }
 function die(){dead=true;started=false;endGrab();document.exitPointerLock&&document.exitPointerLock();
-  $('ot').textContent="IT FOUND YOU";$('om').textContent=`The ${ENAME[et]} got you. You reached level ${L} with ${total} bottles. Nobody is coming.`;$('mb').style.display='flex';$('ob').textContent="▶ pick a mode to try again";$('ov').style.display='flex'}
+  $('ot').textContent="IT FOUND YOU";saveBest();{const k=ENAME[(grabber||ents[0]).t];$('om').textContent=mode===2?`The ${k} caught you after ${chT.toFixed(1)}s.`:`The ${k} got you. You reached level ${L} with ${total} bottles. Nobody is coming.`}showBest();$('mb').style.display='flex';$('ob').textContent="▶ pick a mode to try again";$('ov').style.display='flex'}
 
 const rd=$('rd'),rc=rd.getContext('2d');let sw=0,pw=null,pa=0;
-function radar(dt,d){
+function radar(dt,d,ne){
   const c=60,R=35,s0=sw%6.283;sw+=dt*2.4;const s1=sw%6.283;
   rc.clearRect(0,0,120,120);rc.fillStyle='#021a0ad0';rc.beginPath();rc.arc(c,c,58,0,7);rc.fill();
   rc.strokeStyle='#3f8a4f99';rc.lineWidth=1;for(const r of[19,38,58]){rc.beginPath();rc.arc(c,c,r,0,7);rc.stroke()}
   rc.beginPath();rc.moveTo(c,2);rc.lineTo(c,118);rc.moveTo(2,c);rc.lineTo(118,c);rc.stroke();
-  const tx=ex-px,tz=ez-pz,fw=-Math.sin(yaw)*tx-Math.cos(yaw)*tz,rg=Math.cos(yaw)*tx-Math.sin(yaw)*tz;
+  const tx=ne.x-px,tz=ne.z-pz,fw=-Math.sin(yaw)*tx-Math.cos(yaw)*tz,rg=Math.cos(yaw)*tx-Math.sin(yaw)*tz;
   const A=(Math.atan2(rg,fw)+6.283)%6.283,hit=s1>=s0?(A>s0&&A<=s1):(A>s0||A<=s1);
-  if(hit&&d<R&&et!==3){pw=[ex,ez];pa=1;tone(1100,1000,.06,.06)}
+  if(hit&&d<R&&ne.t!==3){pw=[ne.x,ne.z];pa=1;tone(1100,1000,.06,.06)}
   pa=Math.max(0,pa-dt*.4);
   rc.strokeStyle='#6fff8a';rc.lineWidth=2;rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(sw)*58,c-Math.cos(sw)*58);rc.stroke();
-  if(pw&&pa>0&&et!==3){const ux=pw[0]-px,uz=pw[1]-pz,f=-Math.sin(yaw)*ux-Math.cos(yaw)*uz,r=Math.cos(yaw)*ux-Math.sin(yaw)*uz;let X=r/R*58,Y=-f/R*58;const m=Math.hypot(X,Y);if(m>54){X*=54/m;Y*=54/m}
+  if(pw&&pa>0&&ne.t!==3){const ux=pw[0]-px,uz=pw[1]-pz,f=-Math.sin(yaw)*ux-Math.cos(yaw)*uz,r=Math.cos(yaw)*ux-Math.sin(yaw)*uz;let X=r/R*58,Y=-f/R*58;const m=Math.hypot(X,Y);if(m>54){X*=54/m;Y*=54/m}
     rc.fillStyle=`rgba(255,50,50,${pa})`;rc.beginPath();rc.arc(c+X,c+Y,5,0,7);rc.fill()}
-  if(et===3)for(let i=0;i<6;i++){rc.fillStyle=`rgba(255,60,60,${Math.random()*.5})`;rc.fillRect(Math.random()*120,Math.random()*120,3,3)}
+  if(ne.t===3)for(let i=0;i<6;i++){rc.fillStyle=`rgba(255,60,60,${Math.random()*.5})`;rc.fillRect(Math.random()*120,Math.random()*120,3,3)}
   rc.fillStyle='#6fff8a';rc.beginPath();rc.moveTo(c,c-5);rc.lineTo(c-4,c+4);rc.lineTo(c+4,c+4);rc.fill();
 }
-function hop(p){vy=7.2;air=true;if(p){combo++;bs=Math.min(16,6+combo*.9);tone(500+combo*50,900+combo*50,.1,.12)}else{combo=0;bs=6;tone(300,500,.08,.08)}}
+function hop(p){vy=7.2;air=true;if(p){combo++;maxC=Math.max(maxC,combo);bs=Math.min(16,6+combo*.9);tone(500+combo*50,900+combo*50,.1,.12)}else{combo=0;bs=6;tone(300,500,.08,.08)}}
 function startEnding(){
-  endT=0;vy=0;[wm,pm,floor,ceil,eg,exitM].forEach(o=>o&&(o.visible=false));duck.visible=false;
+  endT=0;vy=0;[wm,pm,floor,ceil,exitM].forEach(o=>o&&(o.visible=false));ents.forEach(e=>e.g.visible=false);duck.visible=false;
   scene.background.set(0x7ab8ff);scene.fog.color.set(0x7ab8ff);scene.fog.near=60;scene.fog.far=420;
   const cm=new THREE.MeshBasicMaterial({color:0xffffff});
   for(let i=0;i<70;i++){const c=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),cm);c.scale.set(10+Math.random()*14,2+Math.random()*2,10+Math.random()*14);c.position.set(px+(Math.random()-.5)*160,-20-i*22-Math.random()*20,pz+(Math.random()-.5)*160);cloudG.add(c)}
@@ -255,11 +258,46 @@ function startEnding(){
 }
 function endLoop(dt){
   endT+=dt;
+  if(endKind){if(endT>2){$('vg').style.background='#fff';$('vg').style.opacity=Math.min(1,(endT-2)/2.5)}
+    if(endT>3&&endT-dt<=3)toast("…you hear a fridge humming.");
+    if(endT>6.2){endT=-1;fin();dead=true;started=false;document.exitPointerLock&&document.exitPointerLock();
+      $('ot').textContent="GOOD ENDING";$('om').textContent=`You woke up in your own bed. The hum was only the fridge. ${ducks} ducks, ${total} bottles, ${Math.round(runT)}s.`;
+      $('mb').style.display='flex';$('ob').textContent="▶ pick a mode to play again";$('ov').style.display='flex'}
+    return}
   if(endT>1.2){if(endT-dt<=1.2){toast("…there is no floor.");tone(260,40,8,.3,'sawtooth')}vy=Math.max(-75,vy-16*dt);py+=vy*dt;pitch+=(-1.25-pitch)*dt*1.5;yaw+=dt*.25}
   if(endT>7){$('vg').style.background='#000';$('vg').style.opacity=Math.min(1,(endT-7)/2.2)}
-  if(endT>9.6){endT=-1;dead=true;started=false;document.exitPointerLock&&document.exitPointerLock();
+  if(endT>9.6){endT=-1;fin();dead=true;started=false;document.exitPointerLock&&document.exitPointerLock();
     $('ot').textContent="BAD ENDING";$('om').textContent=`You fell through the sky. There was never an exit. ${total} bottles, for nothing.`;
     $('mb').style.display='flex';$('ob').textContent="▶ pick a mode to try again";$('ov').style.display='flex'}
+}
+const LV=["","The hum gets deeper.","Pipes groan in the walls.","It remembers you.","The floor feels thin.","A pool of light. Nothing hunts here."];
+const INTRO=[["You were walking home.","You leaned on a wall.","…the wall was not there."],["They say you can outrun anything.","Hit the ground running."],["Do not stop.","Do not look back."]];
+const lname=n=>n===5?TH[4][0]:n>3?"LEVEL "+n+" · ???":TH[n][0];
+const LS={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+function showBest(){const c=LS.get('br_clear');$('bst').textContent=`Best chase ${LS.get('br_chase').toFixed(1)}s · best combo x${LS.get('br_combo')}`+(c?` · fastest ending ${Math.round(c)}s`:"")}
+function saveBest(){LS.set('br_chase',Math.max(LS.get('br_chase'),chT));LS.set('br_combo',Math.max(LS.get('br_combo'),maxC))}
+function fin(){saveBest();const f=LS.get('br_clear');if(!f||runT<f)LS.set('br_clear',runT);showBest()}
+function cut(lines,cb){cutOn=true;$('cs').style.display='flex';let i=0;const nx=()=>{clearTimeout(cutT);if(i>=lines.length){cutOn=false;$('cs').style.display='none';cb&&cb();return}$('cs').textContent=lines[i++];cutT=setTimeout(nx,2300)};$('cs').onclick=nx;nx()}
+function startGood(){endT=0;endKind=1;toast("A warm light. Real light.")}
+function stepEnt(E,dt,d,running){
+  E.mv=false;if(E.stun>0){E.stun-=dt;return}
+  let es=(2.3+Math.min(L,6)*.4)*(mode===2?1+Math.min(chT/90,1.2):1);E.pT-=dt;const wc=watched(E),t=E.t;
+  if(t===0)es=wc?0:es*1.6;
+  else if(t===1){es=wc?0:es*2;E.stare=wc&&d<14?E.stare+dt:Math.max(0,E.stare-dt*.5);if(E.stare>3){E.stare=0;[E.x,E.z]=freeCell(35,45);E.stun=6;E.path=[];toast("It backed down.");tone(200,60,.5,.3,'sawtooth')}}
+  else if(t===2)es*=(running||(mode>0&&combo>2))?1.4:1;
+  else es=wc?es*2.2:es*.45;
+  if(E.pT<=0){E.path=findPath(Math.floor(E.x/S),Math.floor(E.z/S),Math.floor(px/S),Math.floor(pz/S));E.pT=.3}
+  const same=Math.floor(E.x/S)===Math.floor(px/S)&&Math.floor(E.z/S)===Math.floor(pz/S);
+  let tx=same?px:E.x,tz=same?pz:E.z;
+  if(!same&&E.path.length){tx=E.path[0][0];tz=E.path[0][1];if(Math.hypot(tx-E.x,tz-E.z)<.3){E.path.shift();if(E.path.length){tx=E.path[0][0];tz=E.path[0][1]}}}
+  const ax=tx-E.x,az=tz-E.z,ad=Math.hypot(ax,az)||1;E.mv=es>0&&ad>.05;
+  E.x+=ax/ad*Math.min(es*dt,ad);E.z+=az/ad*Math.min(es*dt,ad);
+  if(d>60)[E.x,E.z]=freeCell(32,42);
+}
+function animEnt(E,now,dx,dz){
+  E.g.position.set(E.x,E.t===3?.2+Math.sin(now/500)*.12:0,E.z);E.g.rotation.y=Math.atan2(dx,dz);E.g.visible=true;
+  const w=now/170,ar=E.g.userData.arms,m=E.mv?1:.05;
+  E.g.userData.a.forEach((l,i)=>l.rotation.x=(i<ar?-.9:0)+Math.sin(w+(i%2?Math.PI:0))*(i<ar?.3:.6)*m);E.M.rotation.z=Math.sin(w/2)*.06*m;
 }
 // ---------- loop ----------
 let last=performance.now(),flick=0;
@@ -268,12 +306,12 @@ function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min((now-last)/1000,.05);last=now;
   if(endT>=0)endLoop(dt);
-  else if(started&&!dead){
+  else if(started&&!dead&&!cutOn){
     let moving=false,running=false;
     if(!grab){
       let fx=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,sx_=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx;
       const l=Math.hypot(fx,sx_);if(l>1){fx/=l;sx_/=l}moving=l>.05;
-      const bh=mode===1;
+      const bh=mode>0;
       running=!bh&&moving&&(keys.ShiftLeft||keys.ShiftRight||run)&&(st>0||inf)&&!tired;
       if(bh){st=100;tired=false}else if(running){if(!inf)st-=24*dt;if(st<=0){st=0;tired=true}}else{st=Math.min(100,st+(moving?10:18)*dt);if(tired&&st>=30)tired=false}
       const sp=(bh?bs:tired?2.2:running?5.2:3)*dt;
@@ -285,31 +323,15 @@ function loop(now){
       if(moving&&!air){bob+=dt*(sp/dt)*2.2;const s=Math.sin(bob);if(s<-.9&&lastStep>=0){stepSound();lastStep=-1}if(s>.9)lastStep=1}
       idle=moving?0:idle+dt;if(idle>40&&!idleSaid){idleSaid=true;toast("…do you hear breathing behind you?");tone(90,40,2,.3)}if(moving)idleSaid=false;
     }
-    // entity
-    let dx=px-ex,dz=pz-ez,d=Math.hypot(dx,dz)||1;
-    prot-=dt;
-    if(!grab){
-      emv=false;if(estun>0)estun-=dt;
-      else{let es=2.3+Math.min(L,6)*.4;pT-=dt;const wc=watched();
-        if(et===0)es=wc?0:es*1.6;
-        else if(et===1){es=wc?0:es*2;stareT=wc&&d<14?stareT+dt:Math.max(0,stareT-dt*.5);if(stareT>3){stareT=0;[ex,ez]=freeCell(35,45);estun=6;path=[];toast("It backed down.");tone(200,60,.5,.3,'sawtooth')}}
-        else if(et===2)es*=running?1.4:1;
-        else es=wc?es*2.2:es*.45;
-        if(pT<=0){path=findPath(Math.floor(ex/S),Math.floor(ez/S),Math.floor(px/S),Math.floor(pz/S));pT=.3}
-        const same=Math.floor(ex/S)===Math.floor(px/S)&&Math.floor(ez/S)===Math.floor(pz/S);
-        let tx=same?px:ex,tz=same?pz:ez;
-        if(!same&&path.length){tx=path[0][0];tz=path[0][1];if(Math.hypot(tx-ex,tz-ez)<.3){path.shift();if(path.length){tx=path[0][0];tz=path[0][1]}}}
-        const ax=tx-ex,az=tz-ez,ad=Math.hypot(ax,az)||1;emv=es>0&&ad>.05;
-        ex+=ax/ad*Math.min(es*dt,ad);ez+=az/ad*Math.min(es*dt,ad)}
-      if(d>60){[ex,ez]=freeCell(32,42)}
-      if(d<1&&prot<=0&&estun<=0)startGrab();
-    }else{
-      grab.p-=22*grab.grip*dt;grab.t-=dt;yaw=Math.atan2(-dx,-dz);pitch=.1;
-      if(grab.p>=100){endGrab();prot=5;estun=5;[ex,ez]=freeCell(30,40);st=100;tone(300,900,.3,.25);toast("you broke free. RUN.")}
-      else if(grab.t<=0||grab.p<=0)die();
-      else drawScare();
-    }
-    eg.position.set(ex,et===3?.2+Math.sin(now/500)*.12:0,ez);eg.rotation.y=Math.atan2(dx,dz);eg.visible=true;{const w=now/170,ar=eg.userData.arms,m=emv?1:.05;eg.userData.a.forEach((l,i)=>l.rotation.x=(i<ar?-.9:0)+Math.sin(w+(i%2?Math.PI:0))*(i<ar?.3:.6)*m);M.rotation.z=Math.sin(w/2)*.06*m}
+    // entities
+    prot-=dt;if(mode<2)runT+=dt;let ne=ents[0],d=1e9;
+    if(mode===2){chT+=dt;if(ents.length<4&&chT>nextAdd){nextAdd+=30;addEnt(Math.floor(Math.random()*4));toast("Another one joins the chase.")}}
+    for(const E of ents){const ddx=px-E.x,ddz=pz-E.z,dd=Math.hypot(ddx,ddz)||1;if(dd<d){d=dd;ne=E}
+      if(!grab){stepEnt(E,dt,dd,running);if(dd<1&&prot<=0&&E.stun<=0){grabber=E;startGrab()}}
+      animEnt(E,now,ddx,ddz)}
+    if(grab){const g=grabber;grab.p-=22*grab.grip*dt;grab.t-=dt;yaw=Math.atan2(-(px-g.x),-(pz-g.z));pitch=.1;
+      if(grab.p>=100){endGrab();prot=5;g.stun=5;[g.x,g.z]=freeCell(30,40);st=100;tone(300,900,.3,.25);toast("you broke free. RUN.")}
+      else if(grab.t<=0||grab.p<=0)die();else drawScare()}
     hbT-=dt;if(d<28&&hbT<=0){tone(70,35,.18,.5);hbT=Math.max(.35,d/28*1.2)}
     $('vg').style.opacity=Math.min(1,.4+Math.max(0,1-d/25));
     // objectives
@@ -317,22 +339,26 @@ function loop(now){
       if(Math.hypot(px-o.position.x,pz-o.position.z)<1.2){scene.remove(o);objs.splice(i,1);got++;total++;tone(660,1320,.25,.15);
         toast(got>=need?"All bottles found. The EXIT has appeared.":`Almond water ${got}/${need}`);
         if(got>=need){const[x,z]=freeCell(30,42);exitM=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.6,.2),new THREE.MeshBasicMaterial({color:0x40ff80}));exitM.position.set(x,1.3,z);scene.add(exitM)}}});
-    if(exitM&&Math.hypot(px-exitM.position.x,pz-exitM.position.z)<1.4){tone(200,800,.6,.25);if(L>=FINAL)startEnding();else startLevel(L+1)}
-    if(duck.visible&&duckCell&&Math.hypot(px-duck.position.x,pz-duck.position.z)<1){found.add(L+','+duckCell[0]+','+duckCell[1]);duck.visible=false;st=100;tired=false;tone(900,500,.12,.25,'square');toast("🦆 squeak. A rubber duck?! (stamina restored)")}
+    if(exitM&&Math.hypot(px-exitM.position.x,pz-exitM.position.z)<1.4){tone(200,800,.6,.25);
+      if(L===5)cut(["The door is warm.","It opens."],startGood);
+      else if(L>=FINAL&&ducks<3)cut(["The EXIT hums.","You step through."],startEnding);
+      else{startLevel(L>=FINAL?5:L+1);cut([lname(L),LV[L]])}}
+    if(duck.visible&&duckCell&&Math.hypot(px-duck.position.x,pz-duck.position.z)<1){found.add(L+','+duckCell[0]+','+duckCell[1]);duck.visible=false;st=100;tired=false;tone(900,500,.12,.25,'square');ducks++;toast(ducks===3?"🦆 3/3 … the air feels different.":"🦆 squeak. A rubber duck?! "+ducks+"/3")}
     // hud
     const tg=exitM||objs.slice().sort((a,b)=>Math.hypot(px-a.position.x,pz-a.position.z)-Math.hypot(px-b.position.x,pz-b.position.z))[0];
     let hint="";if(tg){const tx=tg.position.x-px,tz=tg.position.z-pz,fw=-Math.sin(yaw)*tx-Math.cos(yaw)*tz,rg=Math.cos(yaw)*tx-Math.sin(yaw)*tz;hint=AR[(Math.round(Math.atan2(rg,fw)/(Math.PI/4))+8)%8]+" "+Math.round(Math.hypot(tx,tz))+"m"}
-    $('hud').textContent=`${L>3?"LEVEL "+L+" · ???":TH[L][0]}\n${exitM?"Find the EXIT":"Almond water "+got+"/"+need} ${hint}`+(mode?`\nBHOP x${combo} · ${bs.toFixed(1)} m/s`:"");
-    $('sf').style.width=st+"%";$('sf').style.background=tired?"#e33":"#d8c96a";radar(dt,d);
+    $('hud').textContent=`${lname(L)}\n${exitM?"Find the EXIT":"Almond water "+got+"/"+need} ${hint}`+(ducks?` 🦆${ducks}/3`:"")+(mode?`\nBHOP x${combo} · ${bs.toFixed(1)} m/s`:"");
+    if(mode===2)$('hud').textContent=`CHASE · ${chT.toFixed(1)}s\nbest ${LS.get('br_chase').toFixed(1)}s · chasers ${ents.length}\nBHOP x${combo} · ${bs.toFixed(1)} m/s`;
+    $('sf').style.width=st+"%";$('sf').style.background=tired?"#e33":"#d8c96a";radar(dt,d,ne);
   }
   const ncx=Math.floor(px/S),ncy=Math.floor(pz/S);if(ncx!==cx||ncy!==cy){cx=ncx;cy=ncy;rebuild()}
   floor.position.set(Math.round(px/S)*S,0,Math.round(pz/S)*S);ceil.position.set(floor.position.x,H,floor.position.z);
   if(flick>0)flick--;else if(Math.random()<.006)flick=2+Math.floor(Math.random()*6);
   const k=flick?(Math.random()<.5?.25:.7):1;lamp.intensity=1.1*k;panelMat.color.setScalar(k);lamp.position.set(px,H-.5,pz);
-  {const fv=72+(mode===1&&endT<0?(bs-6)*1.5:0);if(cam.fov!==fv){cam.fov=fv;cam.updateProjectionMatrix()}}cam.position.set(px,1.65+py+Math.sin(bob)*.04,pz);cam.rotation.set(pitch,yaw,0);
+  {const fv=72+(mode>0&&endT<0?(bs-6)*1.5:0);if(cam.fov!==fv){cam.fov=fv;cam.updateProjectionMatrix()}}cam.position.set(px,1.65+py+Math.sin(bob)*.04,pz);cam.rotation.set(pitch,yaw,0);
   rend.render(scene,cam);
 }
-requestAnimationFrame(loop);
+showBest();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
