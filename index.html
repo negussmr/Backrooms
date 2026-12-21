@@ -126,7 +126,7 @@ function build(t){
     M.rotation.x=.18;M.scale.setScalar(P?1.15:1)}
   eg.userData.a=a;eg.add(M);return{g:eg,M,t,x:0,z:0,stun:3,path:[],pT:0,stare:0,mv:false}
 }
-function addEnt(t){const e=build(t);[e.x,e.z]=freeCell(35,45);scene.add(e.g);ents.push(e)}
+function addEnt(t){const e=build(t);[e.x,e.z]=freeCell(35,45);e.pT=Math.random()*.3;scene.add(e.g);ents.push(e)}
 function spawnEntity(){ents.forEach(e=>scene.remove(e.g));ents=[];addEnt(et)}
 function watched(E){const tx=E.x-px,tz=E.z-pz,d=Math.hypot(tx,tz);if(d>26)return false;if(d<.5)return true;
   if((-tx*Math.sin(yaw)-tz*Math.cos(yaw))/d<.6)return false;
@@ -248,7 +248,7 @@ function radar(dt,d,ne){
   if(ne.t===3)for(let i=0;i<6;i++){rc.fillStyle=`rgba(255,60,60,${Math.random()*.5})`;rc.fillRect(Math.random()*120,Math.random()*120,3,3)}
   rc.fillStyle='#6fff8a';rc.beginPath();rc.moveTo(c,c-5);rc.lineTo(c-4,c+4);rc.lineTo(c+4,c+4);rc.fill();
 }
-function hop(p){vy=7.2;air=true;if(p){combo++;maxC=Math.max(maxC,combo);bs=Math.min(16,6+combo*.9);tone(500+combo*50,900+combo*50,.1,.12)}else{combo=0;bs=6;tone(300,500,.08,.08)}}
+function hop(p){vy=7.2;air=true;if(p){combo++;maxC=Math.max(maxC,combo);bs=6+24*(1-Math.exp(-combo/25));tone(500+combo*50,900+combo*50,.1,.12)}else{combo=0;bs=6;tone(300,500,.08,.08)}}
 function startEnding(){
   endT=0;vy=0;[wm,pm,floor,ceil,exitM].forEach(o=>o&&(o.visible=false));ents.forEach(e=>e.g.visible=false);duck.visible=false;
   scene.background.set(0x7ab8ff);scene.fog.color.set(0x7ab8ff);scene.fog.near=60;scene.fog.far=420;
@@ -281,7 +281,7 @@ function cut(lines,cb){cutOn=true;$('cs').style.display='flex';let i=0;const nx=
 function startGood(){endT=0;endKind=1;toast("A warm light. Real light.")}
 function stepEnt(E,dt,d,running){
   E.mv=false;if(E.stun>0){E.stun-=dt;return}
-  let es=(2.3+Math.min(L,6)*.4)*(mode===2?1+Math.min(chT/90,1.2):1);E.pT-=dt;const wc=watched(E),t=E.t;
+  let es=(2.3+Math.min(L,6)*.4)*(mode===2?Math.min(5,1+chT/70):1);E.pT-=dt;const wc=watched(E),t=E.t;
   if(t===0)es=wc?0:es*1.6;
   else if(t===1){es=wc?0:es*2;E.stare=wc&&d<14?E.stare+dt:Math.max(0,E.stare-dt*.5);if(E.stare>3){E.stare=0;[E.x,E.z]=freeCell(35,45);E.stun=6;E.path=[];toast("It backed down.");tone(200,60,.5,.3,'sawtooth')}}
   else if(t===2)es*=(running||(mode>0&&combo>2))?1.4:1;
@@ -325,7 +325,9 @@ function loop(now){
     }
     // entities
     prot-=dt;if(mode<2)runT+=dt;let ne=ents[0],d=1e9;
-    if(mode===2){chT+=dt;if(ents.length<4&&chT>nextAdd){nextAdd+=30;addEnt(Math.floor(Math.random()*4));toast("Another one joins the chase.")}}
+    if(mode===2){chT+=dt;scene.fog.far=Math.max(13,26-chT/22);
+      if(ents.length<20&&chT>nextAdd){nextAdd+=Math.max(12,30-chT/15);addEnt(Math.floor(Math.random()*4));toast("Another one joins the chase.")}
+      if(chT>1&&Math.floor(chT/60)>Math.floor((chT-dt)/60))toast("Minute "+Math.floor(chT/60)+". They are getting faster.")}
     for(const E of ents){const ddx=px-E.x,ddz=pz-E.z,dd=Math.hypot(ddx,ddz)||1;if(dd<d){d=dd;ne=E}
       if(!grab){stepEnt(E,dt,dd,running);if(dd<1&&prot<=0&&E.stun<=0){grabber=E;startGrab()}}
       animEnt(E,now,ddx,ddz)}
@@ -355,7 +357,7 @@ function loop(now){
   floor.position.set(Math.round(px/S)*S,0,Math.round(pz/S)*S);ceil.position.set(floor.position.x,H,floor.position.z);
   if(flick>0)flick--;else if(Math.random()<.006)flick=2+Math.floor(Math.random()*6);
   const k=flick?(Math.random()<.5?.25:.7):1;lamp.intensity=1.1*k;panelMat.color.setScalar(k);lamp.position.set(px,H-.5,pz);
-  {const fv=72+(mode>0&&endT<0?(bs-6)*1.5:0);if(cam.fov!==fv){cam.fov=fv;cam.updateProjectionMatrix()}}cam.position.set(px,1.65+py+Math.sin(bob)*.04,pz);cam.rotation.set(pitch,yaw,0);
+  {const fv=72+(mode>0&&endT<0?Math.min(28,(bs-6)*1.1):0);if(cam.fov!==fv){cam.fov=fv;cam.updateProjectionMatrix()}}cam.position.set(px,1.65+py+Math.sin(bob)*.04,pz);cam.rotation.set(pitch,yaw,0);
   rend.render(scene,cam);
 }
 showBest();requestAnimationFrame(loop);
