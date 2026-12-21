@@ -42,7 +42,7 @@ $('help').textContent=touch?"Left thumb moves · right thumb looks · hold RUN t
 // ---------- world ----------
 const B=6,S=4,H=3.2,R=10;let SEED=0,dens=.4;
 function h(a,b,c){const n=Math.sin(a*127.1+b*311.7+c*74.7+SEED)*43758.5453;return n-Math.floor(n)}
-function wall(x,y){
+function wall0(x,y){
   if(x===3&&y===3)return false;
   const mx=((x%B)+B)%B,my=((y%B)+B)%B,bx=Math.floor(x/B),by=Math.floor(y/B);
   if(mx===0&&my===0)return true;
@@ -50,7 +50,29 @@ function wall(x,y){
   if(my===0){if(h(bx,by,6)<.25)return false;const d=1+Math.floor(h(bx,by,2)*(B-3));return !(mx>=d&&mx<=d+1)}
   return mx>=2&&mx<=B-2&&my>=2&&my<=B-2&&h(x,y,3)<.08;
 }
-const TH=[["LEVEL 0 · The Lobby",0xffffff,0x2a2410,.4,.55],["LEVEL 1 · Habitable Zone",0x9fb0b0,0x11181a,.25,.4],["LEVEL 2 · Pipe Dreams",0xc08050,0x1c0d07,.14,.3],["LEVEL 3 · Run",0xff6050,0x240505,.06,.25],["LEVEL ★ · The Pool",0xaee8ff,0x9ad8ee,.9,.9]];
+const TH=[["LEVEL 0 · The Lobby",0xffffff,0x2a2410,.4,.55],["LEVEL 1 · The Garage",0xffffff,0x14171a,.2,.42],["LEVEL 2 · Pipe Dreams",0xffffff,0x1c0d07,.14,.34],["LEVEL 3 · The Void Run",0xffffff,0x240505,.1,.3],["LEVEL 4 · The Rings",0xffffff,0x14141c,.3,.5],["LEVEL ★ · The Pool",0xffffff,0x9ad8ee,.9,.9]];
+const FF=[26,40,18,52,34,60];
+const mod=(a,b)=>((a%b)+b)%b;
+function wall(x,y){
+  if(Math.abs(x-3)+Math.abs(y-3)<=1)return false;
+  switch(L){
+    case 1:{ // garage: pillar forest + partial dividers
+      if(mod(x,3)===0&&mod(y,3)===0)return true;
+      const bx=Math.floor(x/10),by=Math.floor(y/10);
+      if(mod(x,10)===0&&mod(y,10)>2&&h(bx,by,7)<.35)return true;
+      if(mod(y,10)===0&&mod(x,10)>2&&h(bx,by,8)<.35)return true;
+      return false}
+    case 2:{ // tight one-lane maze with loops
+      const ox=mod(x,2),oy=mod(y,2);if(ox&&oy)return false;if(!ox&&!oy)return true;
+      return !ox?h(x-1,y,11)>=.62:h(x,y+1,12)>=.62}
+    case 3:return h(Math.floor(x/2),Math.floor(y/2),3)<.3; // open void with scattered blocks
+    case 4:{ // concentric rings with single doors
+      const r=Math.max(Math.abs(x),Math.abs(y));
+      if(r>0&&r%5===0)return mod(x*3+y*7,11)!==0;
+      return h(x,y,3)<.04}
+    case 5:return h(x,y,3)<.05; // pool: huge open hall
+  }
+  return wall0(x,y)}
 const MSG=["Find the almond water.","The lights are fewer here.","Something is following closer.","RUN."];
 
 // ---------- textures ----------
@@ -63,6 +85,20 @@ const wallT=tex(256,(g,w)=>{g.fillStyle='#c9b84a';g.fillRect(0,0,w,w);
 const floorT=tex(128,(g,w)=>{g.fillStyle='#7a6a28';g.fillRect(0,0,w,w);grain(g,w,3500,'30,20,0',.5);grain(g,w,800,'150,130,60',.25)},44,44);
 const ceilT=tex(128,(g,w)=>{g.fillStyle='#cfc790';g.fillRect(0,0,w,w);g.strokeStyle='#8f8850';g.lineWidth=3;g.strokeRect(0,0,w,w);grain(g,w,800,'80,70,20',.3)},44,44);
 
+const mk=(base,fn,rx,ry)=>tex(128,(g,w)=>{g.fillStyle=base;g.fillRect(0,0,w,w);fn(g,w)},rx,ry);
+const grid=(c,lw)=>(g,w)=>{g.strokeStyle=c;g.lineWidth=lw;for(let i=0;i<=w;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,w);g.moveTo(0,i);g.lineTo(w,i);g.stroke()}};
+const WT=[wallT,
+ mk('#8d8d86',(g,w)=>{grain(g,w,3000,'40,40,40',.4);g.strokeStyle='#5a5a55';g.lineWidth=3;g.strokeRect(0,0,w,w);g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,w);g.stroke()},1,1),
+ mk('#6a4a38',(g,w)=>{for(let y=10;y<w;y+=36){g.fillStyle='#3a2a22';g.fillRect(0,y,w,10);g.fillStyle='#9a6a4a';g.fillRect(0,y+2,w,3)}grain(g,w,2500,'30,15,5',.4)},1,1),
+ mk('#3a1010',(g,w)=>{g.strokeStyle='#ff4030';g.lineWidth=2;for(let i=0;i<6;i++){g.beginPath();g.moveTo(Math.random()*w,0);for(let y=0;y<w;y+=16)g.lineTo(Math.random()*w,y);g.stroke()}grain(g,w,1500,'0,0,0',.5)},1,1),
+ mk('#d8d8e0',(g,w)=>{grid('#9a9aac',2)(g,w);grain(g,w,800,'80,80,120',.2)},1,1),
+ mk('#bde8f0',grid('#e8ffff',3),1,1)];
+const FT=[floorT,
+ mk('#5c5c58',(g,w)=>grain(g,w,3500,'20,20,20',.5),44,44),
+ mk('#4a3626',(g,w)=>{g.strokeStyle='#241a12';g.lineWidth=3;for(let i=0;i<=w;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,w);g.stroke()}grain(g,w,1500,'20,10,0',.4)},44,44),
+ mk('#2a0a0a',(g,w)=>grain(g,w,3000,'120,10,10',.35),44,44),
+ mk('#c8c8d4',(g,w)=>{g.strokeStyle='#8a8a9a';g.lineWidth=3;g.strokeRect(0,0,w,w);grain(g,w,600,'60,60,90',.2)},44,44),
+ mk('#4aa8c8',(g,w)=>{g.strokeStyle='#8ad8f0';g.lineWidth=3;g.strokeRect(0,0,w,w);grain(g,w,800,'255,255,255',.2)},44,44)];
 // ---------- scene ----------
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a2410);scene.fog=new THREE.Fog(0x2a2410,1,26);
 const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,60);cam.rotation.order='YXZ';
@@ -149,8 +185,8 @@ const botG=new THREE.CylinderGeometry(.12,.12,.5,8),botM=new THREE.MeshBasicMate
 function freeCell(a,b){for(let i=0;i<300;i++){const r=Math.random()*6.283,d=a+Math.random()*(b-a),x=Math.floor((px+Math.cos(r)*d)/S),y=Math.floor((pz+Math.sin(r)*d)/S);if(!wall(x,y))return[x*S+S/2,y*S+S/2]}return[px+20,pz]}
 let tT;function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(tT);tT=setTimeout(()=>e.style.opacity=0,3200)}
 function startLevel(n){
-  L=n;SEED=n*91.7;const t=n===5?TH[4]:TH[Math.min(n,3)];
-  wallM.color.set(t[1]);floorM.color.set(t[1]);ceilM.color.set(t[1]);scene.fog.color.set(t[2]);scene.background.set(t[2]);dens=t[3];amb.intensity=t[4];
+  L=n;SEED=n*91.7;const t=TH[Math.min(n,5)];
+  wallM.color.set(t[1]);floorM.color.set(t[1]);ceilM.color.set(t[1]);scene.fog.color.set(t[2]);scene.background.set(t[2]);dens=t[3];amb.intensity=t[4];wallM.map=WT[Math.min(n,5)];floorM.map=FT[Math.min(n,5)];wallM.needsUpdate=floorM.needsUpdate=true;scene.fog.far=FF[Math.min(n,5)];
   need=mode===2?0:n===5?1:Math.min(3+n,8);got=0;objs.forEach(o=>scene.remove(o));objs=[];if(exitM){scene.remove(exitM);exitM=null}
   px=pz=3.5*S;
   for(let i=0;i<need;i++){const[x,z]=freeCell(12,45),b=new THREE.Mesh(botG,botM);b.position.set(x,.9,z);scene.add(b);objs.push(b)}
@@ -246,6 +282,10 @@ function radar(dt,d,ne){
   if(pw&&pa>0&&ne.t!==3){const ux=pw[0]-px,uz=pw[1]-pz,f=-Math.sin(yaw)*ux-Math.cos(yaw)*uz,r=Math.cos(yaw)*ux-Math.sin(yaw)*uz;let X=r/R*58,Y=-f/R*58;const m=Math.hypot(X,Y);if(m>54){X*=54/m;Y*=54/m}
     rc.fillStyle=`rgba(255,50,50,${pa})`;rc.beginPath();rc.arc(c+X,c+Y,5,0,7);rc.fill()}
   if(ne.t===3)for(let i=0;i<6;i++){rc.fillStyle=`rgba(255,60,60,${Math.random()*.5})`;rc.fillRect(Math.random()*120,Math.random()*120,3,3)}
+  const dot=(wx,wz,col,r,sq)=>{const ux=wx-px,uz=wz-pz,f=-Math.sin(yaw)*ux-Math.cos(yaw)*uz,rr=Math.cos(yaw)*ux-Math.sin(yaw)*uz;let X=rr/R*58,Y=-f/R*58;const m=Math.hypot(X,Y),far=m>54;if(far){X*=54/m;Y*=54/m}rc.fillStyle=col;rc.globalAlpha=far?.55:1;if(sq)rc.fillRect(c+X-r,c+Y-r,2*r,2*r);else{rc.beginPath();rc.arc(c+X,c+Y,r,0,7);rc.fill()}rc.globalAlpha=1};
+  objs.forEach(o=>dot(o.position.x,o.position.z,'#7fe8ff',3,1));
+  if(exitM)dot(exitM.position.x,exitM.position.z,'#40ff80',4,1);
+  if(duck.visible&&duckCell)dot(duck.position.x,duck.position.z,'#ffd820',4);
   rc.fillStyle='#6fff8a';rc.beginPath();rc.moveTo(c,c-5);rc.lineTo(c-4,c+4);rc.lineTo(c+4,c+4);rc.fill();
 }
 function hop(p){vy=7.2;air=true;if(p){combo++;maxC=Math.max(maxC,combo);bs=6+24*(1-Math.exp(-combo/25));tone(500+combo*50,900+combo*50,.1,.12)}else{combo=0;bs=6;tone(300,500,.08,.08)}}
@@ -272,7 +312,7 @@ function endLoop(dt){
 }
 const LV=["","The hum gets deeper.","Pipes groan in the walls.","It remembers you.","The floor feels thin.","A pool of light. Nothing hunts here."];
 const INTRO=[["You were walking home.","You leaned on a wall.","…the wall was not there."],["They say you can outrun anything.","Hit the ground running."],["Do not stop.","Do not look back."]];
-const lname=n=>n===5?TH[4][0]:n>3?"LEVEL "+n+" · ???":TH[n][0];
+const lname=n=>TH[Math.min(n,5)][0];
 const LS={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 function showBest(){const c=LS.get('br_clear');$('bst').textContent=`Best chase ${LS.get('br_chase').toFixed(1)}s · best combo x${LS.get('br_combo')}`+(c?` · fastest ending ${Math.round(c)}s`:"")}
 function saveBest(){LS.set('br_chase',Math.max(LS.get('br_chase'),chT));LS.set('br_combo',Math.max(LS.get('br_combo'),maxC))}
